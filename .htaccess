@@ -1,0 +1,30 @@
+Options -Indexes
+ServerSignature Off
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Kod, yapılandırma ve veri dizinlerine doğrudan erişim yok
+    RewriteRule ^(includes|storage|bin|tests)(/|$) - [F,L]
+    RewriteRule ^admin/_layout\.php$ - [F,L]
+    RewriteRule (^|/)\. - [F,L]
+    RewriteRule \.(sql|md|example|log)$ - [F,L]
+    RewriteRule ^config\.php$ - [F,L]
+
+    # Yüklenen dosyalar asla PHP olarak çalışmaz
+    RewriteRule ^uploads/.*\.(php|phtml|phar)$ - [F,L]
+</IfModule>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header unset X-Powered-By
+</IfModule>
+
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css "access plus 1 week"
+    ExpiresByType application/javascript "access plus 1 week"
+    ExpiresByType image/png "access plus 1 month"
+    ExpiresByType image/jpeg "access plus 1 month"
+    ExpiresByType image/webp "access plus 1 month"
+</IfModule>
