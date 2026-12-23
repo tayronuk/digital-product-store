@@ -1,62 +1,66 @@
-# Dijital Ürün Mağazası
+# Dijital Mağaza
 
-Tema, şablon ve e-kitap gibi dijital ürünleri lisans anahtarıyla satan küçük bir PHP mağazası.
+A small PHP store for digital products like themes, templates and e-books. The buyer pays through Stripe and gets a license key. No framework, no Composer.
 
-- PHP 8.1+ (pdo_mysql, curl, fileinfo), MySQL 8 veya MariaDB 10.4+
-- Ödeme: Stripe Checkout (varsayılan **test modu**)
-- Çerçeve ya da Composer bağımlılığı yok; dış CDN kullanılmıyor.
+The interface is in Turkish.
 
-## Nasıl çalışır
+![Store front](docs/store.png)
 
-1. Alıcı bir lisans seçer ve e-postasını girer. Sistem **bekleyen** bir sipariş açar ve alıcıyı Stripe ödeme sayfasına yönlendirir. Bu aşamada anahtar verilmez, stoktan da düşülmez.
-2. Anahtar yalnızca ödeme **sunucu tarafında** doğrulandığında verilir:
-   - Alıcı geri döndüğünde Stripe oturumu API'den yeniden okunur, ya da
-   - imzası doğrulanmış bir Stripe webhook olayı gelir.
+![Product page](docs/product.png)
 
-   Her iki durumda da oturum kimliği, sipariş referansı, tutar, para birimi, `payment_status=paid` ve mod (test/canlı) tek tek karşılaştırılır. Teslimat satır kilidiyle yapılır. Aynı sipariş iki kez onaylansa bile tek anahtar verilir.
-3. Alıcı siparişine yalnızca kendisine verilen gizli bağlantıyla ulaşabilir. Veritabanında bu bağlantının sadece SHA-256 özeti saklanır.
-4. **Yorumlar:** Yalnızca teslim edilmiş bir siparişin sahibi, o ürüne bir kez yorum yazabilir. Veritabanı kısıtı, siparişe bağlı olmayan gerçek yorumu reddeder. Örnek yorumlar "Demo" etiketiyle gösterilir ve puan ortalamasına katılmaz.
-5. Yönetim panelinde "ödendi olarak işaretle" seçeneği yoktur. Ödemesi doğrulanmış ama stok bittiği için bekleyen siparişe, stok geldiğinde anahtar atanabilir.
+(The products are made-up samples.)
 
-## Kurulum
+## What it does
+
+- Sells products with one or more license options and hands out a key from stock
+- Gives the key only after the server has checked the payment with Stripe, never because the browser says so
+- Lets only real buyers write a review, once per product
+- Has an admin panel for products, keys, orders and reviews
+- Refuses live payments while it is in test mode
+
+## Running it
+
+You need PHP 8.1 or newer (pdo_mysql, curl, fileinfo) and MySQL 8 or MariaDB 10.4+.
 
 ```bash
+git clone https://github.com/tayronuk/dijital-magaza.git
+cd dijital-magaza
 mysql -u root -p -e "CREATE DATABASE dijital_magaza CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 mysql -u root -p dijital_magaza < database.sql
-cp .env.example .env              # DB ve Stripe test anahtarlarını girin
-php bin/create-admin.php yonetici # şifre gizli olarak sorulur
-```
-
-Web sunucusunun kök dizini proje klasörü olmalıdır. `.htaccess` (Apache, `mod_rewrite`) şu yolları dışarıya kapatır: `includes/`, `bin/`, `tests/`, `storage/`, `.sql` dosyaları ve `.env`. Nginx kullanıyorsanız aynı kuralları sunucu ayarına ekleyin.
-
-Yerel deneme:
-
-```bash
+cp .env.example .env
+php bin/create-admin.php admin
 php -S 127.0.0.1:8000 tests/router.php
 ```
 
-### Stripe (test modu)
+Fill in the database settings and your Stripe test keys in `.env`. The admin command asks for a password.
 
-1. Stripe panelinde **Test mode**'u açın. Developers > API keys bölümündeki `sk_test_...` anahtarını `STRIPE_SECRET_KEY` olarak girin.
-2. Developers > Webhooks bölümünde `https://alanadiniz/webhook.php` adresini ekleyin ve şu olayları seçin: `checkout.session.completed`, `checkout.session.async_payment_succeeded`. Signing secret değerini `STRIPE_WEBHOOK_SECRET` olarak girin. Yerelde `stripe listen --forward-to localhost:8000/webhook.php` komutu da kullanılabilir.
-3. Test kartı: `4242 4242 4242 4242`, ileri tarihli herhangi bir son kullanma tarihi ve herhangi bir CVC.
+### Stripe
 
-`PAYMENT_MODE=test` iken yalnızca `sk_test_` anahtarları çalışır ve canlı ödemeler reddedilir. Canlıya geçmek için `PAYMENT_MODE=live` ve `sk_live_` anahtarı gerekir.
+1. Turn on test mode in Stripe and copy the `sk_test_...` key to `STRIPE_SECRET_KEY`.
+2. Add a webhook for `https://your-domain/webhook.php` with the events `checkout.session.completed` and `checkout.session.async_payment_succeeded`. Copy its signing secret to `STRIPE_WEBHOOK_SECRET`.
+3. Pay with the test card `4242 4242 4242 4242`, any future date and any CVC.
 
-## Yayına almadan önce
+## How a key is delivered
 
-- `database.sql` içindeki `DEMO-...` anahtarlarını ve demo yorumları silin ya da panelden iptal edin.
-- `.env` içinde `APP_URL` değerini https ile başlayan adres yapın ve `APP_ENV=production` olarak ayarlayın.
-- `uploads/` ve `storage/logs/` klasörleri web sunucusu tarafından yazılabilir olmalı.
+An order starts as pending. When the buyer comes back, or when a signed webhook arrives, the server compares the session, order, amount, currency, status and mode with Stripe. Only then does it take a key from stock. The row is locked while this happens, so confirming the same order twice still gives one key.
 
-## Testler
+The buyer opens the order with a secret link. The database only keeps a hash of it.
 
-Uçtan uca testler gerçek bir veritabanı ve sahte bir Stripe API (`tests/stripe_mock.php`) ile çalışır. Gerçek Stripe'a istek gönderilmez. Test veritabanı her çalıştırmada sıfırlanır, bu yüzden **boş bir test veritabanı** kullanın:
+## Before you put it online
+
+- Delete the `DEMO-...` keys and the demo reviews that come with `database.sql`.
+- Set `APP_ENV=production` and an https `APP_URL`.
+- Make `uploads/` and `storage/logs/` writable.
+- The `.htaccess` file blocks private folders on Apache. On Nginx you have to add the same rules yourself.
+
+## Tests
+
+The tests run the whole purchase against a real database and a fake Stripe server. They wipe the database, so use an empty one.
 
 ```bash
-DB_HOST=127.0.0.1 DB_PORT=3306 DB_NAME=magaza_test DB_USER=... DB_PASS=... bash tests/run.sh
+DB_HOST=127.0.0.1 DB_PORT=3306 DB_NAME=store_test DB_USER=... DB_PASS=... bash tests/run.sh
 ```
 
-## Lisans
+## License
 
 MIT
