@@ -1,4 +1,4 @@
-# Dijital Mağaza
+# Digital Product Store (Dijital Mağaza)
 
 A small PHP store for digital products like themes, templates and e-books. The buyer pays through Stripe and gets a license key. No framework, no Composer.
 
@@ -23,8 +23,8 @@ The interface is in Turkish.
 You need PHP 8.1 or newer (pdo_mysql, curl, fileinfo) and MySQL 8 or MariaDB 10.4+.
 
 ```bash
-git clone https://github.com/tayronuk/dijital-magaza.git
-cd dijital-magaza
+git clone https://github.com/tayronuk/digital-product-store.git
+cd digital-product-store
 mysql -u root -p -e "CREATE DATABASE dijital_magaza CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 mysql -u root -p dijital_magaza < database.sql
 cp .env.example .env
