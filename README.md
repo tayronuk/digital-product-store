@@ -1,5 +1,7 @@
 # Digital Product Store (Dijital Mağaza)
 
+[Türkçe](README.tr.md)
+
 A small PHP store for digital products like themes, templates and e-books. The buyer pays through Stripe and gets a license key. No framework, no Composer.
 
 The interface is in Turkish.
